@@ -32,7 +32,7 @@ We conduct four experiments to compare model architecture and data augmentation.
 | **A** | CNN trained from scratch | No | Training and validation completed |
 | **B** | CNN trained from scratch | Yes | Training and validation completed (local run) |
 | **C** | Pretrained ResNet18 | No | Training and validation completed |
-| **D** | Pretrained ResNet18 | Yes | Pending |
+| **D** | Pretrained ResNet18 | Yes | Training and validation completed |
 
 All experiments use the same training, validation, and test splits to ensure fair comparisons.
 
@@ -43,7 +43,7 @@ Data augmentation is applied only to training images. Validation and test images
 - **Experiment A:** `notebooks/01_baseline_cnn.ipynb`
 - **Experiment B:** `notebooks/02_cnn_augmented.ipynb`
 - **Experiment C:** `notebooks/03_resnet18_pretrained.ipynb`
-- **Experiment D:** To be added
+- **Experiment D:** `notebooks/04_resnet18_augmented.ipynb`
 
 ## Dataset — FER2013
 
@@ -545,6 +545,156 @@ The notebook includes:
 Important: All reported Experiment C performance metrics are from the validation set, not the official held-out test set.
 
 ---
+## Experiment D - Pretrained ResNet18 (With Augmentation)
+
+**Status: Training and validation evaluation completed - December 5, 2026.**
+
+Experiment D fine-tunes the same ImageNet-pretrained ResNet18 as Experiment C, but applies the same data augmentation used in Experiment B to the training images.
+
+Everything except the training transform is identical to Experiment C (model, split, seed, optimizer, learning rate, epochs), so any difference in results comes from augmentation.
+
+### Model Configuration
+
+| Parameter | Configuration |
+|---|---|
+| Architecture | ResNet18 |
+| Pretrained weights | ImageNet IMAGENET1K_V1 |
+| Training | Fine-tuning pretrained model |
+| Input dimensions | 3 x 224 x 224 |
+| Output classes | 7 |
+| Data augmentation | **Yes (training images only)** |
+| Optimizer | Adam |
+| Learning rate | 0.001 |
+| Loss function | CrossEntropyLoss |
+| Batch size | 64 |
+| Training epochs | 15 |
+| Best checkpoint selection | Validation accuracy |
+| Train/validation split | Stratified 90/10 |
+| Random seed | 42 |
+| Hardware | Colab T4 GPU (about 115-125 s per epoch) |
+
+### Preprocessing and Augmentation
+
+Training transform (same augmentations as Experiment B):
+
+```python
+transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.Grayscale(num_output_channels=3),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomRotation(15),
+    transforms.ColorJitter(brightness=0.4),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    transforms.RandomErasing(p=0.25, scale=(0.02, 0.15)),
+])
+```
+
+Validation images use the same transform as Experiment C, with no augmentation.
+
+### Training Results
+
+| Metric | Result |
+|---|---:|
+| Best validation accuracy | **68.03%** |
+| Macro F1-score | **65.33%** |
+| Weighted F1-score | **67.51%** |
+| Best epoch | **14** |
+| Final training accuracy | 76.72% |
+| Final validation accuracy | 65.87% |
+| Training epochs | 15 |
+
+The best checkpoint was saved at epoch 14 based on validation accuracy.
+
+### Per-Class Validation Performance
+
+| Emotion | Precision | Recall | F1-score |
+|---|---:|---:|---:|
+| Angry | 0.5851 | 0.6892 | 0.6329 |
+| Disgust | 0.9091 | 0.4545 | 0.6061 |
+| Fear | 0.5926 | 0.4293 | 0.4979 |
+| Happy | 0.8470 | 0.8740 | 0.8603 |
+| Neutral | 0.5945 | 0.6976 | 0.6419 |
+| Sad | 0.6005 | 0.5197 | 0.5572 |
+| Surprise | 0.7537 | 0.8013 | 0.7768 |
+
+**Overall validation accuracy:** 68.03%
+
+**Macro F1-score:** 65.33%
+
+**Weighted F1-score:** 67.51%
+
+### Key Observations
+
+1. **Best validation accuracy of the four experiments.** Experiment D reaches 68.03%, compared with 63.15% for Experiment C (+4.9 points) and 56.29% for Experiment A.
+2. **Much less overfitting than C.** Training accuracy ends at 76.72% versus 97.28% in C, and validation loss stays around 0.93-1.03 instead of rising to about 2.0.
+3. **Every class improved over C.** Happy (F1 0.8603) and surprise (0.7768) are recognized best.
+4. **Weak classes improved the most.** Disgust F1 rose from 0.4444 to 0.6061 and fear from 0.3616 to 0.4979. Disgust has only 44 validation images, so its 45% recall (about 20 images) is noisy.
+5. **Fear and sad are still the hardest.** Fear (43% recall) is spread across sad (16%), angry (14%), neutral (13%) and surprise (11%). Disgust is still misread as angry 27% of the time. Sad is confused with neutral (18%) and angry (14%).
+6. **Validation accuracy is noisy.** It varies between about 63.6% and 68.0% over epochs 9-15, so the best-epoch figure is slightly optimistic. Training accuracy was still rising at epoch 15, so more epochs might help.
+
+### Saved Experiment D Artifacts
+
+| File | Description |
+|---|---|
+| `best_resnet18_augmented.pth` | Best model checkpoint |
+| `history_resnet18_augmented.json` | Training and validation metrics across 15 epochs |
+| `classification_report.json` | Per-class precision, recall, F1-score, and accuracy |
+| `confusion_matrix.png` | Normalized validation confusion matrix |
+| `training_curves.png` | Training and validation loss/accuracy graphs |
+
+These artifacts are stored in Google Drive:
+
+```text
+MyDrive/
+└── emotion-detection/
+    └── checkpoints/
+        └── D_resnet18_augmented/
+            ├── best_resnet18_augmented.pth
+            ├── history_resnet18_augmented.json
+            ├── classification_report.json
+            ├── confusion_matrix.png
+            └── training_curves.png
+```
+
+Model checkpoints and generated results are not committed to GitHub.
+
+### Experiment D Notebook
+
+The completed notebook is available at:
+
+[Experiment D - Pretrained ResNet18 with Augmentation](notebooks/04_resnet18_augmented.ipynb)
+
+The notebook includes:
+
+- Dataset download and exploration
+- Data preprocessing and augmentation
+- Stratified training/validation split
+- ResNet18 architecture with pretrained ImageNet weights
+- Model training and fine-tuning
+- Checkpoint saving
+- Validation classification report
+- Confusion matrix
+- Training loss and accuracy visualization
+
+Important: All reported Experiment D performance metrics are from the validation set, not the official held-out test set.
+
+---
+
+## Comparison of Experiments A-D (Validation Set)
+
+| Exp | Model | Augmentation | Best val acc | Macro F1 | Disgust F1 | Fear F1 |
+|---|---|---|---:|---:|---:|---:|
+| A | CNN from scratch | No | 56.29% (epoch 14) | 0.4645 | 0.0000 | 0.3107 |
+| B | CNN from scratch | Yes | 55.17% (epoch 15) | 0.4442 | 0.0000 | 0.1996 |
+| C | Pretrained ResNet18 | No | 63.15% (epoch 4) | 0.5843 | 0.4444 | 0.3616 |
+| D | Pretrained ResNet18 | Yes | 68.03% (epoch 14) | 0.6533 | 0.6061 | 0.4979 |
+
+- **Pretraining helps:** +6.9 points without augmentation (A to C) and +12.9 points with it (B to D).
+- **Augmentation helps the pretrained model but not the small CNN:** +4.9 points for ResNet18 (C to D) versus -1.1 points for the CNN (A to B). The augmented CNN was still improving when training stopped, so it may be undertrained.
+- **Caveat:** these are single runs with one seed on the validation set, so differences of about one point are within noise. Final test-set and robustness results are still to come.
+
+---
 
 ## Repository Structure
 
@@ -559,6 +709,7 @@ emotion-detection/
 │   ├── 01_baseline_cnn.ipynb
 │   ├── 02_cnn_augmented.ipynb
 │   └── 03_resnet18_pretrained.ipynb
+│   └── 04_resnet18_augmented.ipynb
 ├── src/
 │   └── # Shared model, dataset, and evaluation modules
 ├── results/
@@ -781,10 +932,10 @@ The current notebook uses Google Colab-specific paths and authentication. Local 
 - [x] Completed Experiment A notebook committed to GitHub
 - [x] Experiment B: CNN with augmentation (training and validation)
 - [x] Experiment C — ResNet18 without augmentation
+- [x] Experiment D — ResNet18 with augmentation
 
 ### Remaining
 
-- [ ] Experiment D — ResNet18 with augmentation
 - [ ] Final test-set evaluation
 - [ ] Robustness evaluation under lighting changes
 - [ ] Robustness evaluation under rotations
