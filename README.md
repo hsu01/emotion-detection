@@ -44,6 +44,9 @@ Data augmentation is applied only to training images. Validation and test images
 - **Experiment B:** `notebooks/02_cnn_augmented.ipynb`
 - **Experiment C:** `notebooks/03_resnet18_pretrained.ipynb`
 - **Experiment D:** `notebooks/04_resnet18_augmented.ipynb`
+- **Final evaluation:** `notebooks/05_final_evaluation.ipynb` — all four best checkpoints evaluated on the held-out test set (7,178 images) and distorted copies of it
+
+Final evaluation completed December 6, 2026. Model checkpoints and the full results (comparison table, per-class metrics, confusion matrices, figures) live on Google Drive under `emotion-detection/checkpoints/` and `emotion-detection/results/final_evaluation/` — they are not committed to this repo (see `.gitignore`).
 
 ## Dataset — FER2013
 
@@ -82,25 +85,32 @@ All images are resized to 48 × 48 pixels and converted to single-channel graysc
 
 Pixel values are normalized using mean 0.5 and standard deviation 0.5.
 
-## Robustness Evaluation
+## Robustness Evaluation — Final Results
 
-To investigate performance under real-world conditions, we plan to evaluate trained models on identical distorted versions of the held-out test set.
+**Status: completed December 6, 2026** (`notebooks/05_final_evaluation.ipynb`). All four best checkpoints were evaluated on the held-out FER2013 test set (7,178 images) under nine conditions: original, dark (brightness ×0.5), bright (×1.5), rotation +15° / −15° / +30° / −30°, eye occlusion (rows 20–45% of image height), and mouth occlusion (rows 65–90%).
 
-| Condition | Transformation |
-|---|---|
-| Dark lighting | Brightness × 0.5 |
-| Bright lighting | Brightness × 1.5 |
-| Rotation | ±15°, ±30° |
-| Eye occlusion | Cover the eye region |
-| Mouth occlusion | Cover the lower face |
+Test accuracy (%):
 
-These transformations simulate challenging conditions such as poor lighting, head rotation, and partially obscured facial features.
+| Condition | A: CNN | B: CNN + aug | C: ResNet18 | D: ResNet18 + aug |
+|---|---:|---:|---:|---:|
+| Original | 55.93 | 54.76 | 62.73 | 67.25 |
+| Dark | 49.76 | 51.84 | 59.74 | 66.70 |
+| Bright | 51.76 | 52.58 | 56.94 | 63.40 |
+| Rotation +15° | 40.92 | 51.02 | 47.56 | 57.90 |
+| Rotation −15° | 42.94 | 50.67 | 47.80 | 58.04 |
+| Rotation +30° | 33.78 | 36.85 | 42.55 | 52.41 |
+| Rotation −30° | 34.23 | 37.11 | 42.76 | 53.66 |
+| Eye occlusion | 40.50 | 43.33 | 53.34 | 53.65 |
+| Mouth occlusion | 34.81 | 38.44 | 40.60 | 46.07 |
+| **Average distorted** | **41.09** | **45.23** | **48.91** | **56.48** |
 
-Because FER2013 images are already cropped and aligned, these synthetic distortions do not fully represent live webcam conditions.
+Experiment D achieved the highest average accuracy across the eight distorted conditions (56.48%), making it the strongest overall model in our evaluation. Augmentation improved average distorted accuracy for both architectures (CNN +4.14 points, ResNet18 +7.57 points). Mouth occlusion and ±30° rotation caused the largest drops.
 
-A webcam demonstration and additional error analysis are planned.
+These transformations simulate challenging conditions such as poor lighting, head rotation, and partially obscured facial features. Because FER2013 images are already cropped and aligned, these synthetic distortions do not fully represent live webcam conditions.
 
-**Status:** Robustness evaluation has not yet been completed.
+## Webcam Demo
+
+`demo/webcam_demo.py` runs live facial expression recognition from a webcam using OpenCV Haar cascade face detection and any of the four trained checkpoints. See `demo/README.md` for usage.
 
 ---
 
@@ -110,7 +120,7 @@ A webcam demonstration and additional error analysis are planned.
 
 Experiment A establishes the baseline performance of a convolutional neural network trained from scratch without data augmentation.
 
-This baseline will be used to measure improvements from augmentation and pretrained models in Experiments B, C, and D.
+This baseline is used to measure improvements from augmentation and pretrained models in Experiments B, C, and D.
 
 ### Model Configuration
 

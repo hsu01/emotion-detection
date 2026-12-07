@@ -4,5 +4,6 @@ scikit-learn
 matplotlib
 seaborn
 pandas
+tqdm
 opencv-python
 kaggle
